@@ -96,7 +96,7 @@ impl Development {
     /// Sets up vite for react usage.
     ///
     /// Currently, this will include preamble code for using react-refresh in the html head.
-    /// Some context here: https://github.com/vitejs/vite/issues/1984
+    /// Some context here: <https://github.com/vitejs/vite/issues/1984>
     pub fn react(mut self) -> Self {
         self.react = true;
         self
