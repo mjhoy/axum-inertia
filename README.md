@@ -22,11 +22,14 @@ See [crate documentation] for more information.
 ## Making a new release
 
 1. Spin off a `bump-vX.X.X` branch
-2. Update the `CHANGELOG`; start a new `[Unreleased]` section
+2. Update the `CHANGELOG`: rename `[Unreleased]` to `[X.X.X] YYYY-MM-DD` and
+   add a new, empty `[Unreleased]` section above it
 3. Bump the version number in `Cargo.toml`
-4. Run `cargo build` (this updates `Cargo.lock`
+4. Run `cargo build` (this updates `Cargo.lock`)
 5. Run `cargo release` (this will run a dry-run, requires [cargo-release][cargo-release])
-6. Merge PR
-7. Update `main` branch locally and run `cargo release --execute`
+6. Commit, push and open a PR
+7. Merge PR
+8. Confirm CI is green on `main`
+9. Update `main` branch locally and run `cargo release --execute`
 
 [cargo-release]: https://github.com/crate-ci/cargo-release
