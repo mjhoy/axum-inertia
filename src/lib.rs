@@ -151,6 +151,8 @@ pub mod partial;
 pub mod props;
 mod request;
 mod response;
+#[cfg(test)]
+mod test_helpers;
 pub mod vite;
 
 #[derive(Clone)]
@@ -179,7 +181,7 @@ where
             && request.version != config.version()
         {
             let mut headers = HeaderMap::new();
-            headers.insert("X-Inertia-Location", parts.uri.path().parse().unwrap());
+            headers.insert("X-Inertia-Location", request.url.parse().unwrap());
             return Err((StatusCode::CONFLICT, headers));
         }
 
@@ -217,36 +219,22 @@ impl Inertia {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_helpers::{get as fetch, test_config};
     use axum::{self, response::IntoResponse, routing::get, Router};
     use reqwest::StatusCode;
     use serde_json::json;
-    use tokio::net::TcpListener;
+
+    async fn handler(i: Inertia) -> impl IntoResponse {
+        i.render("foo!", json!({"bar": "baz"}))
+    }
 
     #[tokio::test]
     async fn it_works() {
-        async fn handler(i: Inertia) -> impl IntoResponse {
-            i.render("foo!", json!({"bar": "baz"}))
-        }
-
-        let layout =
-            Box::new(|props| format!(r#"<html><body><div id="app" data-page='{props}'></div>"#));
-
-        let config = InertiaConfig::new(Some("123".to_string()), layout);
-
         let app = Router::new()
             .route("/test", get(handler))
-            .with_state(config);
+            .with_state(test_config());
 
-        let listener = TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("Could not bind ephemeral socket");
-        let addr = listener.local_addr().unwrap();
-
-        tokio::spawn(async move {
-            axum::serve(listener, app).await.expect("server error");
-        });
-
-        let res = reqwest::get(format!("http://{}/test", addr)).await.unwrap();
+        let res = fetch(app, "/test", &[]).await;
         assert_eq!(res.status(), StatusCode::OK);
         assert_eq!(
             res.headers()
@@ -258,37 +246,16 @@ mod tests {
 
     #[tokio::test]
     async fn it_responds_with_conflict_on_version_mismatch() {
-        async fn handler(i: Inertia) -> impl IntoResponse {
-            i.render("foo!", json!({"bar": "baz"}))
-        }
-
-        let layout =
-            Box::new(|props| format!(r#"<html><body><div id="app" data-page='{props}'></div>"#));
-
-        let inertia = InertiaConfig::new(Some("123".to_string()), layout);
-
         let app = Router::new()
             .route("/test", get(handler))
-            .with_state(inertia);
+            .with_state(test_config());
 
-        let listener = TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("Could not bind ephemeral socket");
-        let addr = listener.local_addr().unwrap();
-
-        tokio::spawn(async move {
-            axum::serve(listener, app).await.expect("server error");
-        });
-
-        let client = reqwest::Client::new();
-
-        let res = client
-            .get(format!("http://{}/test", addr))
-            .header("X-Inertia", "true")
-            .header("X-Inertia-Version", "456")
-            .send()
-            .await
-            .unwrap();
+        let res = fetch(
+            app,
+            "/test",
+            &[("X-Inertia", "true"), ("X-Inertia-Version", "456")],
+        )
+        .await;
 
         assert_eq!(res.status(), StatusCode::CONFLICT);
         assert_eq!(
@@ -296,6 +263,29 @@ mod tests {
                 .get("X-Inertia-Location")
                 .map(|h| h.to_str().unwrap()),
             Some("/test")
+        );
+    }
+
+    #[tokio::test]
+    async fn it_responds_with_original_url_on_version_mismatch_in_nested_router() {
+        let inner = Router::new()
+            .route("/test", get(handler))
+            .with_state(test_config());
+        let app = Router::new().nest_service("/outer", inner);
+
+        let res = fetch(
+            app,
+            "/outer/test?hello=world",
+            &[("X-Inertia", "true"), ("X-Inertia-Version", "456")],
+        )
+        .await;
+
+        assert_eq!(res.status(), StatusCode::CONFLICT);
+        assert_eq!(
+            res.headers()
+                .get("X-Inertia-Location")
+                .map(|h| h.to_str().unwrap()),
+            Some("/outer/test?hello=world")
         );
     }
 }
