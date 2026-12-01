@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix `X-Inertia-Location` for nested axum services. ([#137](https://github.com/mjhoy/axum-inertia/pull/137))
+
+### Changed
+
+- Raise the minimum supported Rust version to 1.80.
+
 ## [0.9.0] 2025-07-25
 
 `axum-inertia` will now include a `Vary` header to fix issues with browsers
