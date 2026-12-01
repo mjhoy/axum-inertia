@@ -81,27 +81,9 @@ where
 
 #[cfg(test)]
 mod tests {
-    use std::net::SocketAddr;
-
     use super::*;
+    use crate::test_helpers::get_ok;
     use axum::{self, routing::get, Router};
-    use reqwest::StatusCode;
-    use tokio::net::TcpListener;
-    use tokio::task::JoinHandle;
-
-    async fn spawn_test_app(app: Router) -> (JoinHandle<()>, SocketAddr) {
-        let listener = TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("Could not bind ephemeral socket");
-        let addr = listener.local_addr().unwrap();
-
-        (
-            tokio::spawn(async move {
-                axum::serve(listener, app).await.expect("server error");
-            }),
-            addr,
-        )
-    }
 
     #[tokio::test]
     async fn it_extracts_inertia_xhr() {
@@ -109,16 +91,7 @@ mod tests {
             assert!(req.is_xhr);
         }
         let app = Router::new().route("/test", get(handler));
-        let (_, addr) = spawn_test_app(app).await;
-        let client = reqwest::Client::new();
-
-        let res = client
-            .get(format!("http://{}/test", addr))
-            .header("X-Inertia", "true")
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
+        get_ok(app, "/test", &[("X-Inertia", "true")]).await;
     }
 
     #[tokio::test]
@@ -127,17 +100,7 @@ mod tests {
             assert!(!req.is_xhr);
         }
         let app = Router::new().route("/test", get(handler));
-        let (_, addr) = spawn_test_app(app).await;
-
-        let client = reqwest::Client::new();
-
-        let res = client
-            .get(format!("http://{}/test", addr))
-            .header("X-Inertia", "false")
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
+        get_ok(app, "/test", &[("X-Inertia", "false")]).await;
     }
 
     #[tokio::test]
@@ -146,17 +109,7 @@ mod tests {
             assert_eq!(req.version, Some("version".to_string()));
         }
         let app = Router::new().route("/test", get(handler));
-        let (_, addr) = spawn_test_app(app).await;
-
-        let client = reqwest::Client::new();
-
-        let res = client
-            .get(format!("http://{}/test", addr))
-            .header("X-Inertia-Version", "version")
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
+        get_ok(app, "/test", &[("X-Inertia-Version", "version")]).await;
     }
 
     #[tokio::test]
@@ -165,16 +118,7 @@ mod tests {
             assert_eq!(req.version, None);
         }
         let app = Router::new().route("/test", get(handler));
-        let (_, addr) = spawn_test_app(app).await;
-
-        let client = reqwest::Client::new();
-
-        let res = client
-            .get(format!("http://{}/test", addr))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
+        get_ok(app, "/test", &[]).await;
     }
 
     #[tokio::test]
@@ -186,19 +130,16 @@ mod tests {
             assert_eq!(partial.component, "PartialComponent");
         }
         let app = Router::new().route("/test", get(handler));
-        let (_, addr) = spawn_test_app(app).await;
-
-        let client = reqwest::Client::new();
-
-        let res = client
-            .get(format!("http://{}/test", addr))
-            .header("X-Inertia", "true")
-            .header("X-Inertia-Partial-Component", "PartialComponent")
-            .header("X-Inertia-Partial-Data", "one,two")
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
+        get_ok(
+            app,
+            "/test",
+            &[
+                ("X-Inertia", "true"),
+                ("X-Inertia-Partial-Component", "PartialComponent"),
+                ("X-Inertia-Partial-Data", "one,two"),
+            ],
+        )
+        .await;
     }
 
     #[tokio::test]
@@ -207,27 +148,22 @@ mod tests {
             assert!(req.partial.is_none());
         }
         let app = Router::new().route("/test", get(handler));
-        let (_, addr) = spawn_test_app(app).await;
 
-        let client = reqwest::Client::new();
-
-        let res = client
-            .get(format!("http://{}/test", addr))
-            .header("X-Inertia", "true")
-            .header("X-Inertia-Partial-Data", "one,two")
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
-
-        let res = client
-            .get(format!("http://{}/test", addr))
-            .header("X-Inertia", "true")
-            .header("X-Inertia-Partial-Component", "PartialComponent")
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
+        get_ok(
+            app.clone(),
+            "/test",
+            &[("X-Inertia", "true"), ("X-Inertia-Partial-Data", "one,two")],
+        )
+        .await;
+        get_ok(
+            app,
+            "/test",
+            &[
+                ("X-Inertia", "true"),
+                ("X-Inertia-Partial-Component", "PartialComponent"),
+            ],
+        )
+        .await;
     }
 
     #[tokio::test]
@@ -236,16 +172,7 @@ mod tests {
             assert_eq!(req.url, "/test".to_string());
         }
         let app = Router::new().route("/test", get(handler));
-        let (_, addr) = spawn_test_app(app).await;
-
-        let client = reqwest::Client::new();
-
-        let res = client
-            .get(format!("http://{}/test", addr))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
+        get_ok(app, "/test", &[]).await;
     }
 
     #[tokio::test]
@@ -254,16 +181,7 @@ mod tests {
             assert_eq!(req.url, "/test?hello=world".to_string());
         }
         let app = Router::new().route("/test", get(handler));
-        let (_, addr) = spawn_test_app(app).await;
-
-        let client = reqwest::Client::new();
-
-        let res = client
-            .get(format!("http://{}/test?hello=world", addr))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
+        get_ok(app, "/test?hello=world", &[]).await;
     }
 
     #[tokio::test]
@@ -273,15 +191,6 @@ mod tests {
         }
         let inner = Router::new().route("/test", get(handler));
         let outer = Router::new().nest_service("/outer", inner);
-        let (_, addr) = spawn_test_app(outer).await;
-
-        let client = reqwest::Client::new();
-
-        let res = client
-            .get(format!("http://{}/outer/test", addr))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
+        get_ok(outer, "/outer/test", &[]).await;
     }
 }
