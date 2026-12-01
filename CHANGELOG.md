@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] 2026-12-01
+
 ### Fixed
 
 - Fix `X-Inertia-Location` for nested axum services. ([#137](https://github.com/mjhoy/axum-inertia/pull/137))
