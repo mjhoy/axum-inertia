@@ -33,5 +33,21 @@ jobs:
         toolchain: [stable, beta]
     steps:
       - uses: actions/checkout@v7
+      - name: Install ${{ matrix.toolchain }}
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.toolchain }}
+          components: clippy
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features
+  msrv:
+    runs-on: ubuntu-latest
+    name: 1.80 / check
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install 1.80
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.80"
+      - name: cargo check --locked
+        run: cargo check --locked
